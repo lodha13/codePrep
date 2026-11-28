@@ -170,6 +170,28 @@ export const getExternalCandidatesWithResults = async () => {
     }
 };
 
+// Get quiz with all its questions for export
+export const getQuizWithQuestions = async (quizId: string) => {
+    const quizDoc = await getDoc(doc(db, "quizzes", quizId));
+    if (!quizDoc.exists()) throw new Error("Quiz not found");
+    const quiz = { id: quizDoc.id, ...quizDoc.data() } as Quiz;
+
+    if (!quiz.questionIds || quiz.questionIds.length === 0) return { quiz, questions: [] };
+
+    const questionsMap = new Map<string, any>();
+    for (let i = 0; i < quiz.questionIds.length; i += 30) {
+        const batch = quiz.questionIds.slice(i, i + 30);
+        const q = query(collection(db, "questions"), where(documentId(), "in", batch));
+        const snap = await getDocs(q);
+        snap.forEach(d => questionsMap.set(d.id, { id: d.id, ...d.data() }));
+    }
+
+    // Preserve original questionIds order
+    const questions = quiz.questionIds.map(id => questionsMap.get(id)).filter(Boolean);
+
+    return { quiz, questions };
+};
+
 // Get external candidate result details
 export const getExternalCandidateResult = async (resultId: string) => {
     try {

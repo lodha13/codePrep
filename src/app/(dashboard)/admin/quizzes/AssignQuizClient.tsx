@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { UserPlus, Edit, Search, Users, Share2, CalendarIcon } from 'lucide-react';
+import { UserPlus, Edit, Search, Users, Share2, CalendarIcon, Download } from 'lucide-react';
 import Link from 'next/link';
 import { format } from "date-fns";
 import {
@@ -43,7 +43,7 @@ import { Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar } from "@/components/ui/calendar";
-import { getGroups, assignQuizToUsersAndGroups } from '@/lib/admin-utils';
+import { getGroups, assignQuizToUsersAndGroups, getQuizWithQuestions } from '@/lib/admin-utils';
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { cn } from '@/lib/utils';
 import { app } from '@/lib/firebase';
@@ -324,6 +324,22 @@ export function AssignQuizClient({ quizzes, candidates }: AssignQuizClientProps)
         }
     };
 
+    const handleDownloadJson = async (quiz: SerializableQuiz) => {
+        try {
+            const { quiz: quizData, questions } = await getQuizWithQuestions(quiz.id);
+            const exportData = { quiz: quizData, questions };
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${quiz.title.replace(/\s+/g, '_')}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        } catch {
+            toast({ variant: 'destructive', title: 'Download Failed', description: 'Could not fetch quiz data.' });
+        }
+    };
+
     const handleSelectAllQuizzes = (checked: boolean) => {
         setSelectedQuizIds(checked ? filteredQuizzes.map(q => q.id) : []);
     };
@@ -504,6 +520,9 @@ export function AssignQuizClient({ quizzes, candidates }: AssignQuizClientProps)
                                                 </Button>
                                                 <Button variant="outline" size="sm" onClick={() => handleExternalAssignClick(quiz)}>
                                                     <Share2 className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="outline" size="sm" onClick={() => handleDownloadJson(quiz)}>
+                                                    <Download className="h-4 w-4" />
                                                 </Button>
                                                 <Button variant="destructive" size="sm" onClick={() => handleDeleteClick(quiz)}>
                                                     <Trash2 className="mr-2 h-4 w-4" />
