@@ -11,6 +11,7 @@ const fontSans = Inter({
     variable: "--font-sans",
     weight: ["400", "500", "600", "700"],
     display: "swap",
+    preload: false,
 });
 
 const fontHeading = Outfit({
@@ -18,6 +19,7 @@ const fontHeading = Outfit({
     variable: "--font-heading",
     weight: ["400", "500", "600", "700", "800"],
     display: "swap",
+    preload: false,
 });
 
 const fontMono = JetBrains_Mono({
@@ -25,6 +27,7 @@ const fontMono = JetBrains_Mono({
     variable: "--font-mono",
     weight: ["400", "500", "600"],
     display: "swap",
+    preload: false,
 });
 
 export const metadata: Metadata = {
