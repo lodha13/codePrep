@@ -26,23 +26,17 @@ const AuthContext = createContext<AuthContextType>({
     updateUserCache: () => { },
 });
 
-// Helper function to set a cookie
-function setCookie(name: string, value: string, days: number) {
-    let expires = "";
-    if (days) {
-        const date = new Date();
-        date.setTime(date.getTime() + (days*24*60*60*1000));
-        expires = "; expires=" + date.toUTCString();
-    }
-    if (typeof document !== 'undefined') {
-        document.cookie = name + "=" + (value || "")  + expires + "; path=/";
-    }
+async function createSession(idToken: string): Promise<boolean> {
+    const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+    });
+    return res.ok;
 }
 
-function eraseCookie(name: string) {   
-    if (typeof document !== 'undefined') {
-        document.cookie = name+'=; Max-Age=-99999999;';  
-    }
+async function clearSession() {
+    await fetch('/api/auth/logout', { method: 'POST' });
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -63,15 +57,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
             setFirebaseUser(fbUser);
             if (fbUser) {
-                if (!fbUser.email?.endsWith('@bounteous.com')) {
+                const idToken = await fbUser.getIdToken();
+                const sessionOk = await createSession(idToken);
+                if (!sessionOk) {
                     await firebaseSignOut(auth);
-                    eraseCookie('__session');
+                    await clearSession();
                     setUser(null);
                     setLoading(false);
                     router.push('/login');
                     return;
                 }
-                setCookie('__session', 'true', 1);
 
                 const userDocRef = doc(db, "users", fbUser.uid);
                 const userDoc = await getDoc(userDocRef);
@@ -118,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     }
                 }
             } else {
-                eraseCookie('__session');
+                await clearSession();
                 setUser(null);
             }
             setLoading(false);
@@ -132,8 +127,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const signOut = async () => {
         await firebaseSignOut(auth);
-        eraseCookie('__session'); // Ensure cookie is removed on sign out
-        router.push('/login'); // Redirect to login after sign out
+        await clearSession();
+        router.push('/login');
     };
 
     if (loading) {
