@@ -5,11 +5,7 @@ import { ExternalCandidate, Quiz, Question } from '@/types/schema';
 import ExternalQuizClient from './ExternalQuizClient';
 import { notFound } from 'next/navigation';
 
-interface ExternalQuizPageProps {
-    params: {
-        assignmentId: string;
-    };
-}
+
 
 async function getExternalQuizData(assignmentId: string) {
     // 1. Fetch the assignment
@@ -66,8 +62,9 @@ async function getExternalQuizData(assignmentId: string) {
     return { assignment: serializableAssignment, quiz: serializableQuiz, questions: serializableQuestions };
 }
 
-export default async function ExternalQuizPage({ params }: { params: { assignmentId: string } }) {
-    const data = await getExternalQuizData(params.assignmentId);
+export default async function ExternalQuizPage({ params }: { params: Promise<{ assignmentId: string }> }) {
+    const { assignmentId } = await params;
+    const data = await getExternalQuizData(assignmentId);
 
     if (!data) {
         return (

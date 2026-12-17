@@ -9,7 +9,8 @@ export function middleware(request: NextRequest) {
   
   // Define protected routes
   const protectedRoutes = ['/admin', '/candidate', '/quiz', '/results'];
-  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  const publicRoutes = ['/quiz/thank-you'];
+  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route)) && !publicRoutes.includes(pathname);
   
   // Redirect unauthenticated users from protected routes to login
   if (isProtectedRoute && !isAuthenticated) {
