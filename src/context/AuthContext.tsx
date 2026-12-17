@@ -63,6 +63,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
             setFirebaseUser(fbUser);
             if (fbUser) {
+                if (!fbUser.email?.endsWith('@bounteous.com')) {
+                    await firebaseSignOut(auth);
+                    eraseCookie('__session');
+                    setUser(null);
+                    setLoading(false);
+                    router.push('/login');
+                    return;
+                }
                 setCookie('__session', 'true', 1);
 
                 const userDocRef = doc(db, "users", fbUser.uid);

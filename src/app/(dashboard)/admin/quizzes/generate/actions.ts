@@ -2,9 +2,9 @@
 'use server';
 
 import { generateQuiz } from '@/ai/flows/create-quiz-flow';
-import { db } from '@/lib/firebase';
+import { adminDb } from '@/lib/firebase-admin';
 import { Question, Quiz, CodingQuestion, MCQQuestion } from '@/types/schema';
-import { writeBatch, collection, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
@@ -93,8 +93,6 @@ export async function generateQuizAction(prevState: any, formData: FormData) {
 
 export async function seedQuizAction() {
     try {
-        const batch = writeBatch(db);
-
         // --- Questions Data ---
         const questions: (Omit<MCQQuestion, 'id' | 'mark'> | Omit<CodingQuestion, 'id' | 'mark'> & {mark?: number})[] = [
             {
@@ -590,18 +588,14 @@ class Solution {
         
         // --- Batch Write ---
         const quizId = 'java-multithreading-expert-quiz';
+        const batch = adminDb.batch();
 
-        // Add questions to batch
-        const questionsRef = collection(db, 'questions');
         questionsWithMarks.forEach((questionData, index) => {
-            const questionId = questionIds[index];
-            const questionDoc = doc(questionsRef, questionId);
+            const questionDoc = adminDb.collection('questions').doc(questionIds[index]);
             batch.set(questionDoc, questionData);
         });
 
-        // Add quiz to batch
-        const quizzesRef = collection(db, 'quizzes');
-        const quizDoc = doc(quizzesRef, quizId);
+        const quizDoc = adminDb.collection('quizzes').doc(quizId);
         batch.set(quizDoc, quiz);
 
         await batch.commit();
@@ -647,35 +641,18 @@ export async function uploadQuizJsonAction(prevState: any, formData: FormData) {
       return { success: false, message: "Missing required fields: quiz title, category, or questions." };
     }
 
-    const batch = writeBatch(db);
+    const batch = adminDb.batch();
 
-    // Add questions to batch
-    const questionsCollection = collection(db, 'questions');
     questionsData.forEach((questionData: any) => {
-      const questionId = questionData.id || doc(questionsCollection).id;
-      const questionRef = doc(questionsCollection, questionId);
-      
-      const questionPayload = {
-        ...questionData,
-        createdAt: serverTimestamp(),
-      };
-      
-      batch.set(questionRef, questionPayload);
+      const questionId = questionData.id || adminDb.collection('questions').doc().id;
+      const questionRef = adminDb.collection('questions').doc(questionId);
+      batch.set(questionRef, { ...questionData, createdAt: FieldValue.serverTimestamp() });
     });
 
-    // Add quiz to batch
-    const quizCollection = collection(db, 'quizzes');
-    const quizId = quizData.id || doc(quizCollection).id;
-    const quizRef = doc(quizCollection, quizId);
-    
-    const quizPayload = {
-      ...quizData,
-      createdAt: serverTimestamp(),
-    };
-    
-    batch.set(quizRef, quizPayload);
+    const quizId = quizData.id || adminDb.collection('quizzes').doc().id;
+    const quizRef = adminDb.collection('quizzes').doc(quizId);
+    batch.set(quizRef, { ...quizData, createdAt: FieldValue.serverTimestamp() });
 
-    // Commit all writes
     await batch.commit();
 
     revalidatePath('/admin/quizzes');
